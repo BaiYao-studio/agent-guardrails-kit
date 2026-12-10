@@ -27,32 +27,29 @@ Prompts alone are probabilistic—models forget them in long contexts. **Hooks a
 
 ---
 
-## Core Capabilities (12 Built-In Safeguards)
+## Two-Part Collaborative Architecture
 
-1. **Zero-Noise Context Sentinel (`PreInvocation` — `anti_drift_hook`, 8 targeted triggers)**
-   - Silent on casual chat (0 token overhead).
-   - Fires only when triggered:
-     - **Anti-Flip-Flop**: blocks blind apologies on unsupported pushback; forces fact-checking first.
-     - **Essence-First**: stops hand-waving A/B/C menus; enforces root-cause diagnosis and 1 clarifying question at a time.
-     - **Anti-Drift**: locks established constraints during multi-turn revisions so new changes never break old invariants.
-     - **Auto-Research on Stuck/Errors**: stops blind retry loops and enforces searching recent (30–60d) GitHub/official docs & issues.
-     - **Community Research Guard**: blocks stale-memory recommendations for tools/plugins/models.
-     - **Prompt/Skill Template & Review Guard**: enforces reading templates before drafting and cross-model review before saving.
-     - **2-Round Clean Handoff (`clean-handoff` skill)**: when 2+ revision rounds go stale, strips polluted context into a 4-field brief and dispatches a fresh subagent (suggesting a model tier upgrade when needed).
-     - **Smart Model Tier Alerts**: nudges you to switch up to High/`/boost` for heavy architecture/audits and back down to Medium for routine tasks.
-2. **Physical Self-Protection & Destructive Brake (`PreToolUse` — `self_protect_hook.py`)**
-   - Blocks unauthorized edits or shell mutations targeting your guardrail hooks, `hooks.json`, `AGENTS.md`, `CLAUDE.md`, or `.claude/settings.json`.
+### Part 1 · Thinking & Delegation System (Research + Root-Cause First → Fresh Subagent Only When Needed)
+1. **Research & Root-Cause Sentinel (`PreInvocation` — `anti_drift_hook` + `GLOBAL_RULES.md`)**
+   - Silent on casual chat (0 token overhead); fires only when needed:
+   - **Anti-Flip-Flop**: blocks blind apologies on unsupported pushback; forces fact-checking first.
+   - **Essence-First & Anti-Drift**: diagnoses root causes (1 clarifying question at a time) and locks established constraints across multi-turn edits.
+   - **Auto-Research on Stuck/Selection**: stops blind retry loops and stale-memory guesses; enforces checking recent (30–60d) GitHub/official docs & pitfalls.
+   - **Prompt/Skill Template & Review Guard**: enforces reading templates before drafting and cross-model review before saving.
+2. **On-Demand Clean Handoff & Model Tier Guidance (`clean-handoff` skill + `MODEL_TIER_GUARD`)**
+   - **Fresh Subagent When Needed**: once a messy discussion converges—or after 2+ stale revision rounds—strips failed drafts into a 4-field brief and dispatches a clean subagent after your confirmation (instead of blindly spawning subagents upfront).
+   - **Model-Agnostic Tier Alerts**: detects model/reasoning tiers (customizable via `AI_MODEL_TIER_MAP`), nudging you to step up for heavy architecture/audits and back down for routine tasks.
+
+### Part 2 · Hard Gates & Verification System (Deterministic Code Middleware)
+3. **Physical Self-Protection & Destructive Brake (`PreToolUse` — `self_protect_hook.py`)**
+   - Blocks unauthorized edits or shell mutations targeting guardrail hooks, `hooks.json`, `AGENTS.md`, `CLAUDE.md`, or `.claude/settings.json`.
    - Allows clean read-only inspection (`ls`, `fd`, `rg`) while blocking chained/redirect/dynamic-interpreter bypasses (`&&`, `;`, `>`, `python -c`, etc.).
-   - Hard-brakes irreversible commands (`rm -rf`, `git reset --hard`, `git push --force`, `git commit --no-verify`) unless explicitly authorized in the current turn.
-3. **Deterministic Exit Verification Gate (`Stop` — `stop_verify_gate.py`)**
-   - Automatically syntax-checks edited `.py`, `.json`, `.ps1`, and `.sh` files before the agent can claim completion.
-   - Detects hallucinated `file:///` links that do not exist on disk (Windows & Unix paths).
-   - Built-in loop fuse prevents infinite retry cycles.
-4. **Neutral Cross-Model Blind Reviewer (`scripts/blind-review.py`)**
-   - Runs Codex / Claude / Gemini / Kimi in an isolated temporary directory with randomized delimiters to strip chat bias and surface real P0/P1 flaws.
-5. **Local Habit Learning & 24h Read-Only Audit (`dual_guard_evolve.py` & `audit_ai_bypasses.py`)**
-   - Learns your personal correction phrasing locally (strips paths/names, zero cloud upload).
-   - Scans the last 24h of sessions for shortcut/complaint signals without logging private conversation text.
+   - Hard-brakes irreversible commands (`rm -rf`, `git reset --hard`, `git push --force`, `git commit --no-verify`) unless explicitly authorized.
+4. **Deterministic Exit Verification Gate (`Stop` — `stop_verify_gate.py`)**
+   - Automatically syntax-checks edited `.py`, `.json`, `.ps1`, and `.sh` files and verifies local `file:///` links actually exist on disk (Windows & Unix paths), with a built-in loop fuse.
+5. **Neutral Cross-Model Blind Reviewer & Local Evolution (`blind-review.py`, `dual_guard_evolve.py`, `audit_ai_bypasses.py`)**
+   - Runs Codex / Claude / Gemini / Kimi in an isolated temp dir to strip chat bias and surface real P0/P1 flaws.
+   - Learns your personal correction habits locally and scans the last 24h for shortcut signals with zero privacy upload.
 
 ---
 

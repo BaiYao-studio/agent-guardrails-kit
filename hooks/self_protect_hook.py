@@ -98,10 +98,11 @@ DESTRUCTIVE_CMD_PATTERNS = (
     ("git commit --no-verify", re.compile(r"\bgit\s+(?:-[A-Za-z]\s+\S+\s+)*commit\b[^\n;|&]*(?:\s--no-verify\b|\s-n\b)", re.I)),
 )
 
-# High-cost execution scripts requiring either a valid 30-min blind-review receipt or explicit "直接跑"
-HIGH_COST_CMD_RE = re.compile(r"(?:remote_lora_train\.py|comfy_batch_runner\.py)", re.I)
+# Optional high-cost execution script regex (configure via AI_HIGH_COST_CMD_RE env var)
+_HIGH_COST_ENV = os.environ.get("AI_HIGH_COST_CMD_RE", "").strip()
+HIGH_COST_CMD_RE = re.compile(_HIGH_COST_ENV, re.I) if _HIGH_COST_ENV else None
 DRY_RUN_FLAG_RE = re.compile(r"(?:^|\s)--dry-run(?:\s|$)", re.I)
-ALLOW_DIRECT_RUN_RE = re.compile(r"(?:直接跑|跳过盲审|免盲审|批准开跑|直接启动训练|直接开炼)", re.I)
+ALLOW_DIRECT_RUN_RE = re.compile(r"(?:直接跑|跳过盲审|免盲审|批准开跑)", re.I)
 
 DENY_RE = re.compile(
     r"(?:别改|不要改|别动|不要动|别删|不要删|先别动|先别改|只读|别碰|禁止删除|别强推)",
@@ -392,7 +393,7 @@ def check_hook(data: dict[str, Any], state: dict[str, bool] | None = None) -> tu
         dhit = _find_destructive_hit(cmd)
         if dhit:
             destructive_hits.append(dhit)
-        if HIGH_COST_CMD_RE.search(cmd) and not DRY_RUN_FLAG_RE.search(cmd):
+        if HIGH_COST_CMD_RE and HIGH_COST_CMD_RE.search(cmd) and not DRY_RUN_FLAG_RE.search(cmd):
             high_cost_hits.append(HIGH_COST_CMD_RE.search(cmd).group(0))
 
     if not touched_guardrails and not destructive_hits and not high_cost_hits:

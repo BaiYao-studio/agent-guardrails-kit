@@ -141,7 +141,7 @@ REMINDERS = {
     "drift": "[ANTI_DRIFT_GUARD] 锁定已成立的核心，沿根因融合新旧要求；交付前核对新目标达成、既有核心保全。",
     "both": "[DUAL_GUARD] 锁旧核心，查事实并归并新旧根因；缺关键事实只问一题；收敛给单一解，发散给差异方向并复核既有核心。",
 }
-_PS_NOUN = r"(?:提示词|(?:四视图|拍片|测试|分镜|风格|生图|视频|模型|反推|场景|角色)词|prompt|skill|技能|规范|规则)"
+_PS_NOUN = r"(?:提示词|prompt|skill|技能|规范|规则)"
 PROMPT_SKILL = re.compile(
     rf"(?:写|改|优化|设计|新建|创建|生成|立|制定|草拟|修订|重构|查杀)[^，。！？；\n]{{0,8}}{_PS_NOUN}"
     rf"|{_PS_NOUN}[^，。！？；\n]{{0,6}}(?:写|改|优化|设计|审查|完善|定稿|修订|重构|查杀)", re.I
@@ -176,8 +176,8 @@ COMM_NEGATE = re.compile(
     re.I,
 )
 COMM_TECH = re.compile(
-    r"(?:插件|工具|框架|开源项目|开源|类库|依赖库|工作流|脚本|模型|轮子|微调|(?:模型|视频|生图|动作)训练"
-    r"|(?<![A-Za-z0-9_])(?:lora|mcp|skill|agent|hook|extension|plugin)(?![A-Za-z0-9_])|技能|钩子|扩展)",
+    r"(?:插件|工具|框架|开源项目|开源|类库|依赖库|工作流|脚本|模型|轮子|微调"
+    r"|(?<![A-Za-z0-9_])(?:mcp|skill|agent|hook|extension|plugin)(?![A-Za-z0-9_])|技能|钩子|扩展)",
     re.I,
 )
 COMM_SOURCE = re.compile(r"(?:github|开源界?|插件市场|marketplace|社区)", re.I)
@@ -219,7 +219,7 @@ CLEAN_HANDOFF_REMINDER = (
     "[CLEAN_HANDOFF_GUARD] 触发清场交接（两轮纠偏法则）：停止在当前污染上下文打补丁，"
     "按 clean-handoff 技能剥离废稿、浓缩4格结果导向交接包，经用户确认后派发干净子代理执行。"
 )
-CLEAN_HANDOFF_UPGRADE_HINT = "（当前处中/低档，若判断属难度吃力而非仅上下文污染，可在确认卡片中建议本次干净子代理升档为 pro，由用户拍板）"
+CLEAN_HANDOFF_UPGRADE_HINT = "（当前处中/低档，若判断属难度吃力而非仅上下文污染，可在确认卡片中建议本次干净子代理升档至更强模型/高思考档，由用户拍板）"
 _QUOTED_BLOCK = re.compile(r"(?:\x60{3}|~{3})[\s\S]*?(?:\x60{3}|~{3})|^\s*>[^\n]*|\x60[^\x60\n]*\x60", re.M)
 _TIER_SUB_SPLIT = re.compile(r"[，,。！？；;\n]+|但(?:是)?|不过|可是|而(?:且)?")
 _TIER_NEGATE = re.compile(r"(?:不用|不要|无需|不必|别|不需要|避免|并非|不是)[^，,。！？；;\n]{0,12}")
@@ -239,8 +239,8 @@ BACK_TO_DAILY_TASK = re.compile(
     r"|\b(?:back to (?:routine|normal)|quick lookup|fix (?:a |the )?typo)\b",
     re.I,
 )
-MODEL_TIER_UP_REMINDER = "[MODEL_TIER_GUARD] 当前为低/中档模型，本轮涉及高难统筹/架构/深度任务：请在回复首行明确建议用户手动切至 High 档或输入 /boost（是否切换由用户决定）。"
-MODEL_TIER_DOWN_REMINDER = "[MODEL_TIER_GUARD] 当前处高档位，本轮已转回轻量日常任务：请在回复首行顺带提醒用户可切回 Medium 日常档节省额度。"
+MODEL_TIER_UP_REMINDER = "[MODEL_TIER_GUARD] 当前为低/中档模型，本轮涉及高难统筹/架构/深度任务：请在回复首行明确建议用户按需切换至当前客户端的更强模型或高思考档（是否切换由用户决定）。"
+MODEL_TIER_DOWN_REMINDER = "[MODEL_TIER_GUARD] 当前处高档位，本轮已转回轻量日常任务：请在回复首行顺带提醒用户可切回日常轻量档以节省额度。"
 PUSHBACK_EVIDENCE = re.compile(
     r"https?://|[`~]{1,3}|[A-Za-z]:\\|\.(?:py|js|ts|json|md|ps1|sh|yaml|yml|toml|txt|log)\b"
     r"|报错|异常|日志|截图|输出是|实际是|因为|你看|文档写|这里写|原文|代码里|刚才查|我用的是|我这里是|我这边|版本是"
@@ -275,16 +275,23 @@ def detect_model_tier(model_name, effort=""):
     if not isinstance(model_name, str) or not model_name.strip():
         return "unknown"
     m = model_name.strip().lower()
+    # Optional user-defined model tier overrides via AI_MODEL_TIER_MAP (e.g. "my-pro=high,my-fast=low")
+    custom_map = os.environ.get("AI_MODEL_TIER_MAP", "").strip()
+    if custom_map:
+        for pair in custom_map.split(","):
+            if "=" in pair:
+                k, v = pair.split("=", 1)
+                k, v = k.strip().lower(), v.strip().lower()
+                if k and v in ("xhigh", "high", "medium", "low") and k in m:
+                    return v
     if re.search(r"(?:^|[-_.\s])xhigh(?:$|[-_.\s])", m):
         return "xhigh"
-    if re.search(r"(?:^|[-_.\s])(?:high|opus|o1|o3)(?:$|[-_.\s])", m):
+    if re.search(r"(?:^|[-_.\s])(?:high|pro|max|ultra|opus|o1|o3|r1)(?:$|[-_.\s])", m):
         return "high"
-    if re.search(r"(?:^|[-_.\s])(?:medium|sonnet)(?:$|[-_.\s])", m):
+    if re.search(r"(?:^|[-_.\s])(?:medium|sonnet|standard)(?:$|[-_.\s])", m):
         return "medium"
-    if re.search(r"(?:^|[-_.\s])(?:low|flash[-_]?lite|flash|mini|haiku|nano)(?:$|[-_.\s])", m):
+    if re.search(r"(?:^|[-_.\s])(?:low|flash[-_]?lite|flash|mini|haiku|nano|lite|fast)(?:$|[-_.\s])", m):
         return "low"
-    if re.search(r"(?:^|[-_.\s])gpt[-_]?5(?:$|[-_.\s])", m):
-        return "medium"
     return "unknown"
 
 
@@ -299,7 +306,7 @@ def find_model_tier_signal(prompt, model_tier):
             continue
         if _TIER_DEFER.search(raw):
             continue
-        if re.search(r"[她他主角乐队剧情剧本台词]", raw) and not _TECH_CONTEXT.search(raw):
+        if re.search(r"[她他主角剧情剧本台词]", raw) and not _TECH_CONTEXT.search(raw):
             continue
         sub = _TIER_NEGATE.sub(" ", raw).strip()
         if not sub:
