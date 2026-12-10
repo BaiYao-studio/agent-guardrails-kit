@@ -1,0 +1,36 @@
+name: Cross-Platform CI (Windows / macOS / Linux)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} (Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.10", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Check shell script syntax (macOS / Linux)
+        if: runner.os != 'Windows'
+        run: |
+          bash -n install.sh
+          bash -n uninstall.sh
+
+      - name: Run cross-platform test suite
+        run: python -X utf8 -m unittest discover -s tests -p "test_*.py" -v

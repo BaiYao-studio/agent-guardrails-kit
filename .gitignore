@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.bak-*
+*.tmp
+.DS_Store
+Thumbs.db
+hooks/.state/
+audit-reports/
