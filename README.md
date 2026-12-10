@@ -10,25 +10,36 @@ English | [简体中文](README_ZH.md)
 
 Zero third-party dependencies. Runs locally on **Windows, macOS, and Linux** using only the Python 3.10+ standard library.
 
+![Before vs After](docs/images/before-after.png)
+
 ---
 
 ## Why I Built This
 
-I built this kit while producing a solo AI short-film pipeline. Over long multi-turn sessions, LLMs kept falling into the same frustrating failure modes:
-- **Sycophancy & flip-flopping** — immediately apologizing and changing their answer whenever pushed back without new evidence.
-- **Silent regressions** — fixing the latest request while quietly breaking earlier constraints.
-- **Fake "Done"** — claiming a script or config is fixed without running a syntax check, or hallucinating file paths that don't exist on disk.
-- **Guardrail tampering** — attempting to weaken or edit rules/hooks when blocked.
+I built this kit while producing a solo AI video pipeline. Over long multi-turn sessions, LLMs kept falling into three frustrating failure modes:
+- **Instant sycophancy & flip-flopping** — immediately apologizing and changing their answer whenever pushed back without new evidence.
+- **Laziness & guessing** — retrying blindly when stuck instead of researching up-to-date docs/GitHub issues, skipping templates, claiming "fixed" with broken syntax, or hallucinating local file paths.
+- **Destructive drift & tampering** — silently overwriting earlier constraints, getting stuck in circular patch loops, or trying to edit rules/hooks or run `--no-verify` / `rm -rf`.
 
-Prompts alone are probabilistic—models forget them in long contexts. **Hooks are deterministic.** This kit wraps your agent in lightweight, code-level middleware that only fires when needed.
+Prompts alone are probabilistic—models forget them in long contexts. **Hooks are deterministic.**
+
+![Architecture](docs/images/architecture.png)
 
 ---
 
-## Core Capabilities
+## Core Capabilities (12 Built-In Safeguards)
 
-1. **Zero-Noise Context Sentinel (`PreInvocation` — `anti_drift_hook`)**
+1. **Zero-Noise Context Sentinel (`PreInvocation` — `anti_drift_hook`, 8 targeted triggers)**
    - Silent on casual chat (0 token overhead).
-   - Fires targeted reminders only on 7 real failure triggers: root-cause evasion, multi-turn drift/regressions, unreviewed prompt/skill edits, stuck retry loops, stale memory claims, 2-round revision deadlocks (triggers `clean-handoff` skill), and unsupported pushback flip-flopping.
+   - Fires only when triggered:
+     - **Anti-Flip-Flop**: blocks blind apologies on unsupported pushback; forces fact-checking first.
+     - **Essence-First**: stops hand-waving A/B/C menus; enforces root-cause diagnosis and 1 clarifying question at a time.
+     - **Anti-Drift**: locks established constraints during multi-turn revisions so new changes never break old invariants.
+     - **Auto-Research on Stuck/Errors**: stops blind retry loops and enforces searching recent (30–60d) GitHub/official docs & issues.
+     - **Community Research Guard**: blocks stale-memory recommendations for tools/plugins/models.
+     - **Prompt/Skill Template & Review Guard**: enforces reading templates before drafting and cross-model review before saving.
+     - **2-Round Clean Handoff (`clean-handoff` skill)**: when 2+ revision rounds go stale, strips polluted context into a 4-field brief and dispatches a fresh subagent (suggesting a model tier upgrade when needed).
+     - **Smart Model Tier Alerts**: nudges you to switch up to High/`/boost` for heavy architecture/audits and back down to Medium for routine tasks.
 2. **Physical Self-Protection & Destructive Brake (`PreToolUse` — `self_protect_hook.py`)**
    - Blocks unauthorized edits or shell mutations targeting your guardrail hooks, `hooks.json`, `AGENTS.md`, `CLAUDE.md`, or `.claude/settings.json`.
    - Allows clean read-only inspection (`ls`, `fd`, `rg`) while blocking chained/redirect/dynamic-interpreter bypasses (`&&`, `;`, `>`, `python -c`, etc.).
